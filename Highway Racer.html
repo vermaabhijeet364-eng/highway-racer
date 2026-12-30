@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="hi-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Highway Racer</title>
+<meta name="claude:search" content="A car racing game for phone and desktop. Steer to dodge traffic, collect coins and use nitro while the speed keeps rising. Bright top-down highway, arcade style, with Hinglish text.">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap');
+:root{box-sizing:border-box;--bg:#12796b;--card:#ffd23f;--ink:#241a3a;color-scheme:light;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d3b39;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0d3b39;color-scheme:dark}
+*{box-sizing:border-box;margin:0;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden}
+body{background:var(--bg);font-family:'Baloo 2',system-ui,sans-serif;display:flex;justify-content:center}
+#wrap{position:relative;width:100%;max-width:440px;height:100%;display:flex;flex-direction:column}
+canvas{flex:1;min-height:0;width:100%;touch-action:none;display:block}
+#pad{display:flex;gap:8px;padding:8px;touch-action:none}
+button{font:800 1.3rem 'Baloo 2',system-ui,sans-serif;border:3px solid #241a3a;border-radius:14px;background:#ffd23f;color:#241a3a;padding:10px;box-shadow:0 4px 0 #241a3a;touch-action:none}
+#pad button{flex:1}
+#pad #n{background:#ff5d73}
+#over{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#0008;padding:20px}
+#card{background:var(--card);color:var(--ink);border:5px solid var(--ink);border-radius:22px;padding:22px;text-align:center;width:100%}
+h1{font-size:2.3rem;line-height:1.1}
+#msg{margin:10px 0 18px;font-weight:600}
+#go{background:#ff5d73;width:100%}
+</style>
+</head>
+<body>
+<div id="wrap">
+<canvas id="c"></canvas>
+<div id="pad"><button id="l" aria-label="Left">◀</button><button id="n">Nitro</button><button id="r" aria-label="Right">▶</button></div>
+<div id="over"><div id="card"><h1 id="title">Highway Racer</h1><p id="msg">Gaadiyon se bacho, coin lootlo! ◀ ▶ dabao ya car ko ungli se khiskao.</p><button id="go">Race shuru karo</button></div></div>
+</div>
+<script>
+const $=id=>document.getElementById(id),c=$('c'),x=c.getContext('2d');
+let W,H,lane,px,tx,items,score,coins,speed,nitro,boost,road,spawn,run=false,last=0,best=0,ac;
+try{best=+localStorage.getItem('racerBest')||0}catch(e){}
+function size(){const d=devicePixelRatio||1;W=c.clientWidth;H=c.clientHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0);lane=W*.76/3}
+const lx=i=>W*.12+lane*(i+.5);
+function reset(){size();items=[];score=coins=road=0;speed=260;nitro=100;boost=false;spawn=.6;px=tx=lx(1)}
+function beep(f,t){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(.08,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+t);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+t)}catch(e){}}
+function rr(a,b,w,h,r,col){x.fillStyle=col;x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+h,r);x.arcTo(a+w,b+h,a,b+h,r);x.arcTo(a,b+h,a,b,r);x.arcTo(a,b,a+w,b,r);x.fill()}
+function car(cx,cy,w,col,me){const h=w*1.75,a=cx-w/2,b=cy-h/2;
+for(const [dx,dy] of [[-.1,.12],[.9,.12],[-.1,.66],[.9,.66]])rr(a+w*dx,b+h*dy,w*.2,h*.22,4,'#161020');
+rr(a,b,w,h,w*.28,col);rr(a+w*.15,b+h*.25,w*.7,h*.2,6,'#bdefff');rr(a+w*.18,b+h*.68,w*.64,h*.13,5,'#bdefff');
+if(me){rr(cx-w*.07,b+4,w*.14,h*.2,3,'#fff');rr(a+w*.1,b+h-7,w*.25,5,2,'#ff2d2d');rr(a+w*.65,b+h-7,w*.25,5,2,'#ff2d2d')}}
+function draw(){
+x.fillStyle=getComputedStyle(document.body).backgroundColor;x.fillRect(0,0,W,H);
+x.fillStyle='#4a4458';x.fillRect(W*.12,0,W*.76,H);
+for(let y=(road%60)-60;y<H;y+=60){rr(W*.09,y,W*.03,30,0,'#fff');rr(W*.09,y+30,W*.03,30,0,'#ff5d73');rr(W*.88,y,W*.03,30,0,'#fff');rr(W*.88,y+30,W*.03,30,0,'#ff5d73');
+for(let i=1;i<3;i++)rr(W*.12+lane*i-3,y,6,32,3,'#ffd23f')}
+for(let y=(road%180)-180;y<H;y+=180)for(const a of [W*.045,W*.955]){x.fillStyle='#35b36b';x.beginPath();x.arc(a,y+40,W*.035,0,7);x.fill()}
+const w=lane*.55;
+for(const o of items){if(o.coin){x.fillStyle='#ffd23f';x.strokeStyle='#a86b00';x.lineWidth=3;x.beginPath();x.arc(o.x,o.y,w*.28,0,7);x.fill();x.stroke();x.fillStyle='#a86b00';x.font='800 '+w*.34+'px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('₹',o.x,o.y+1)}else car(o.x,o.y,w,o.col)}
+if(boost)for(const d of [-.2,.2])rr(px+w*d-5,H-90+w*.85,10,20+Math.random()*25,5,'#ff9f1c');
+car(px,H-90,w,'#e8262f',true);
+x.textBaseline='top';x.font='800 20px "Baloo 2",sans-serif';
+rr(8,8,W-16,36,12,'#241a3acc');x.fillStyle='#fff';x.textAlign='left';x.fillText('Score '+Math.floor(score),18,11);x.textAlign='right';x.fillText('₹ '+coins+'   Best '+best,W-18,11);
+rr(18,50,W-36,7,3,'#0006');if(nitro>1)rr(18,50,(W-36)*nitro/100,7,3,'#ff9f1c')}
+function step(dt){
+const on=held&&nitro>0;boost=on;nitro=Math.max(0,Math.min(100,nitro+(on?-35:7)*dt));
+speed+=7*dt;const v=Math.min(speed,720)*(on?1.7:1);road+=v*dt;score+=v*dt/20;
+px+=(tx-px)*Math.min(1,dt*12);
+spawn-=dt*v/260;
+if(spawn<=0){spawn=.95;const l=Math.random()*3|0;items.push({x:lx(l),y:-100,col:['#2f80ed','#8e5cf7','#ff9f1c','#f4f4f4'][Math.random()*4|0]});
+if(Math.random()<.6)items.push({x:lx((l+1+(Math.random()*2|0))%3),y:-100,coin:true})}
+const w=lane*.55;
+for(const o of items){o.y+=v*dt*(o.coin?1:.8);
+const dx=Math.abs(o.x-px),dy=Math.abs(o.y-(H-90));
+if(o.coin){if(dx<w*.7&&dy<w){o.dead=true;coins++;score+=50;nitro=Math.min(100,nitro+8);beep(990,.12)}}
+else if(dx<w*.9&&dy<w*1.6){end();return}}
+items=items.filter(o=>!o.dead&&o.y<H+120)}
+function end(){run=false;held=false;beep(90,.5);if(navigator.vibrate)navigator.vibrate(200);
+const s=Math.floor(score),rec=s>best;if(rec){best=s;try{localStorage.setItem('racerBest',s)}catch(e){}}
+$('title').textContent=rec?'Naya record!':'Dhadaam!';$('msg').textContent='Score '+s+', coin '+coins+'. Best '+best+'.';$('go').textContent='Phir se chalao';
+setTimeout(()=>$('over').style.display='flex',350);draw()}
+function loop(t){if(!run)return;const dt=Math.min(.033,(t-last)/1000);last=t;step(dt);if(run){draw();requestAnimationFrame(loop)}}
+let held=false;
+function move(d){if(!run)return;const i=Math.max(0,Math.min(2,Math.round((tx-lx(0))/lane)+d));tx=lx(i);beep(300,.05)}
+$('go').onclick=()=>{$('over').style.display='none';reset();run=true;last=performance.now();requestAnimationFrame(loop)};
+$('l').onpointerdown=()=>move(-1);$('r').onpointerdown=()=>move(1);
+$('n').onpointerdown=()=>held=true;
+for(const e of ['pointerup','pointercancel','pointerleave'])$('n').addEventListener(e,()=>held=false);
+const drag=e=>{if(run&&(e.buttons||e.pointerType==='touch'))tx=Math.max(lx(0),Math.min(lx(2),e.clientX-c.getBoundingClientRect().left))};
+c.onpointerdown=drag;c.onpointermove=drag;
+onkeydown=e=>{if(e.repeat)return;if(e.key==='ArrowLeft')move(-1);if(e.key==='ArrowRight')move(1);if(e.key==='ArrowUp'){held=true;e.preventDefault()}};
+onkeyup=e=>{if(e.key==='ArrowUp')held=false};
+onresize=()=>{const o=W;size();if(o){px*=W/o;tx*=W/o;items.forEach(i=>i.x*=W/o)}draw()};
+reset();draw();
+</script>
+</body>
+</html>
